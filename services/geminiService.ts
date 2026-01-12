@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { WorkoutConfig, WorkoutPlan, SegmentType, TrainingType } from "../types";
+import { WorkoutConfig, WorkoutPlan, SegmentType } from "../types";
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
@@ -12,27 +12,19 @@ export const generateWorkoutPlan = async (config: WorkoutConfig): Promise<Workou
     Objetivo: Ditar um treino de ${config.type} (Nível ${config.difficulty}).
     Duração: aprox ${config.durationMinutes} min.
 
-    REGRAS DE COMANDO DE VOZ:
-    1.  **Comandos de Combate:** Use apenas o nome do golpe. "JAB! DIRETO!". Nada de verbos longos.
-    2.  **Ritmo:** Use durações variadas. Combos rápidos (tempo curto) e golpes de força (tempo longo).
-    3.  **MOTIVAÇÃO AGRESSIVA (Novo):**
-        -   Entre sequências difíceis, insira segmentos do tipo 'motivation'.
-        -   Use linguagem de choque. Xingue se preciso para acordar o aluno.
-        -   Exemplos: "BORA PORRA!", "VAMO ARROMBADO!", "ACORDA!", "MAIS FORTE CARALHO!", "NÃO PARA!", "PRA CIMA!", "SEU FRANGO!".
-        -   Use isso com parcimônia (aprox 1 a cada 6-8 sequências de golpes).
+    REGRAS CRÍTICAS DE COMANDO DE VOZ E RITMO:
+    1.  **DURAÇÃO DE GOLPES:** Golpes individuais ou combos simples (ex: Jab, Jab-Direto) devem ter duração de no máximo 1 a 2 segundos. NÃO passe disso.
+    2.  **SEQUÊNCIAS LONGAS:** Se quiser uma sequência de volume, diga explicitamente: "10 golpes em linha!", "Acelera 20 segundos de direto!". Nestes casos, a duração pode ser maior.
+    3.  **NARRAÇÃO TOTAL:** Tudo que estiver no campo "text" e "details" será falado pelo narrador. Seja curto, grosso e direto.
+    4.  **COMANDOS MILITARES:** Use apenas o nome do golpe. "JAB! DIRETO!". Nada de "Agora você vai dar um jab".
+    5.  **MOTIVAÇÃO:** Use linguagem de choque. Xingue para acordar o aluno se necessário. Ex: "BORA PORRA!", "MAIS FORTE CARALHO!", "ACORDA!".
 
-    ESTRUTURA DE DADOS:
-    -   Combine segmentos do tipo 'active', 'rest', 'instruction' e 'motivation'.
-    
-    Exemplo de Sequência:
-    - { type: "active", text: "JAB DIRETO!", duration: 2 }
-    - { type: "active", text: "ESQUIVA GANCHO!", duration: 3 }
-    - { type: "motivation", text: "BORA PORRA! ACELERA!", duration: 2 }
-    - { type: "active", text: "10 DIRETOS VELOCIDADE MÁXIMA!", duration: 5 }
+    ESTRUTURA:
+    - { type: "active", text: "JAB DIRETO!", details: "Gira o quadril!", duration: 1 }
+    - { type: "active", text: "10 GOLPES EM LINHA!", details: "Velocidade total!", duration: 4 }
+    - { type: "motivation", text: "NÃO PARA, SEU FRANGO!", duration: 2 }
 
     O campo "roundNumber" é obrigatório para Rounds Ativos.
-    
-    Estruture a resposta estritamente no formato JSON definido.
   `;
 
   try {
@@ -46,7 +38,7 @@ export const generateWorkoutPlan = async (config: WorkoutConfig): Promise<Workou
           properties: {
             title: { type: Type.STRING },
             description: { type: Type.STRING },
-            totalDuration: { type: Type.NUMBER, description: "Total estimated seconds" },
+            totalDuration: { type: Type.NUMBER },
             segments: {
               type: Type.ARRAY,
               items: {
@@ -56,10 +48,10 @@ export const generateWorkoutPlan = async (config: WorkoutConfig): Promise<Workou
                     type: Type.STRING, 
                     enum: ["warmup", "active", "rest", "instruction", "cooldown", "motivation"] 
                   },
-                  text: { type: Type.STRING, description: "O que será falado." },
-                  details: { type: Type.STRING, description: "Texto visual secundário." },
-                  duration: { type: Type.NUMBER, description: "Segundos." },
-                  roundNumber: { type: Type.NUMBER, description: "Round #", nullable: true }
+                  text: { type: Type.STRING, description: "Comando principal (Gritado)" },
+                  details: { type: Type.STRING, description: "Instrução técnica (Falado logo após)" },
+                  duration: { type: Type.NUMBER, description: "Segundos (1-2 para golpes simples)" },
+                  roundNumber: { type: Type.NUMBER, nullable: true }
                 },
                 required: ["type", "text", "duration"]
               }
@@ -75,7 +67,6 @@ export const generateWorkoutPlan = async (config: WorkoutConfig): Promise<Workou
 
     const rawData = JSON.parse(jsonText);
 
-    // Post-processing
     const processedSegments = rawData.segments.map((seg: any, index: number) => ({
       ...seg,
       id: `seg-${index}-${Date.now()}`,
@@ -92,6 +83,6 @@ export const generateWorkoutPlan = async (config: WorkoutConfig): Promise<Workou
 
   } catch (error) {
     console.error("Error generating workout:", error);
-    throw new Error("Falha ao gerar o treino. Tente novamente.");
+    throw new Error("Falha ao gerar o treino.");
   }
 };

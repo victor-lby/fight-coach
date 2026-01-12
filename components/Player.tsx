@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { WorkoutPlan, SegmentType } from '../types';
+import { WorkoutPlan, SegmentType, WorkoutSegment } from '../types';
 import { tts } from '../services/ttsService';
 import { Button } from './Button';
 
@@ -22,10 +22,9 @@ class SoundEffects {
     osc.connect(gain);
     gain.connect(this.ctx.destination);
 
-    // Bell sound
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(800, this.ctx.currentTime); // Ding
-    osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 1.5); // Decay pitch
+    osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 1.5);
     
     gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 1.5);
@@ -64,7 +63,6 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
   const [isPaused, setIsPaused] = useState(false);
   const [countdown, setCountdown] = useState(5);
   
-  // Visual Flash State
   const [flash, setFlash] = useState<'none' | 'green' | 'red' | 'orange'>('none');
 
   const timerRef = useRef<number | null>(null);
@@ -72,11 +70,12 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
   const currentSegment = plan.segments[currentIndex];
   const nextSegment = plan.segments[currentIndex + 1];
 
-  // Helper to determine voice properties based on segment type
-  const speakSegment = (seg: typeof currentSegment) => {
-    // We now just pass the type, and the TTS Service handles the prompt emotion/direction
-    tts.speak(seg.text, seg.type, { volume: 1.0 });
-  };
+  const speakSegment = useCallback((seg: WorkoutSegment) => {
+    // Narrate both the command (text) and the technical detail (details)
+    // to ensure the user doesn't need to look at the screen.
+    const fullSpeech = seg.details ? `${seg.text}. ${seg.details}` : seg.text;
+    tts.speak(fullSpeech, seg.type, { volume: 1.0 });
+  }, []);
 
   const handleStart = () => {
     tts.init();
@@ -90,7 +89,6 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
       const nextSeg = plan.segments[nextIdx];
       const prevSeg = plan.segments[currentIndex];
 
-      // Logic for Bell and Visual Flash
       const isRoundStart = (nextSeg.type === SegmentType.ROUND_ACTIVE && prevSeg.type !== SegmentType.ROUND_ACTIVE) || 
                            (nextSeg.roundNumber !== undefined && nextSeg.roundNumber !== prevSeg.roundNumber && nextSeg.type === SegmentType.ROUND_ACTIVE);
       
@@ -120,9 +118,8 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
       tts.speak("Treino encerrado. Bom descanso.", SegmentType.COOLDOWN);
       setIsPaused(true);
     }
-  }, [currentIndex, plan.segments]);
+  }, [currentIndex, plan.segments, speakSegment]);
 
-  // Initial Countdown
   useEffect(() => {
     if (!hasStarted) return;
     if (countdown > 0) {
@@ -137,9 +134,8 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
       setTimeout(() => setFlash('none'), 500);
       speakSegment(currentSegment);
     }
-  }, [hasStarted, countdown, currentIndex, timeLeft, plan.segments, currentSegment.text]);
+  }, [hasStarted, countdown, currentIndex, timeLeft, plan.segments, currentSegment, speakSegment]);
 
-  // Main Timer
   useEffect(() => {
     if (!hasStarted || countdown > 0 || isPaused) return;
 
@@ -201,7 +197,6 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
     );
   }
 
-  // Define styles based on segment type
   const isRest = currentSegment.type === SegmentType.ROUND_REST;
   const isInstruction = currentSegment.type === SegmentType.INSTRUCTION;
   const isMotivation = currentSegment.type === SegmentType.MOTIVATION;
@@ -220,7 +215,6 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
     textClass = "text-black";
   }
 
-  // Flash Overlay
   let flashColor = "";
   if (flash === 'green') flashColor = "bg-green-500/80";
   if (flash === 'red') flashColor = "bg-red-500/80";
@@ -228,12 +222,10 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
 
   return (
     <div className={`h-full flex flex-col relative transition-colors duration-200 ${bgClass}`}>
-      {/* Flash Overlay */}
       {flash !== 'none' && (
         <div className={`absolute inset-0 z-50 pointer-events-none ${flashColor} animate-out fade-out duration-300`} />
       )}
 
-      {/* Top Info */}
       <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-start z-10">
         <div className="bg-black/40 backdrop-blur-md px-4 py-2 rounded-lg border border-white/5">
           <span className={`text-base font-black uppercase tracking-wider ${isMotivation ? 'text-black/80' : 'text-white'}`}>
@@ -250,20 +242,15 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
         </button>
       </div>
 
-      {/* Main Action Area */}
       <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-0">
-        
-        {/* Big Timer */}
         <div className={`font-['Teko'] text-[12rem] leading-none font-bold tracking-tighter opacity-20 select-none ${textClass} absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2`}>
           {formatTime(timeLeft)}
         </div>
 
-        {/* Command */}
         <h2 className={`relative text-5xl md:text-7xl font-black uppercase mb-6 leading-[0.9] tracking-tight drop-shadow-2xl transition-all duration-200 ${isMotivation ? 'scale-110 rotate-1' : ''} ${textClass}`}>
           {currentSegment.text}
         </h2>
 
-        {/* Technical Detail */}
         {currentSegment.details && !isMotivation && (
           <div className="relative bg-black/40 px-6 py-3 rounded-xl backdrop-blur-sm border border-white/10 mt-4">
             <p className="text-xl md:text-2xl font-bold uppercase tracking-wide text-zinc-300">
@@ -271,10 +258,8 @@ export const Player: React.FC<PlayerProps> = ({ plan, onExit }) => {
             </p>
           </div>
         )}
-
       </div>
 
-      {/* Controls & Next Up */}
       <div className={`backdrop-blur-xl border-t border-white/5 p-6 pb-10 ${isMotivation ? 'bg-black/20' : 'bg-zinc-900/80'}`}>
         <div className="flex justify-between items-center max-w-lg mx-auto">
           <div className="flex flex-col text-left overflow-hidden mr-4">

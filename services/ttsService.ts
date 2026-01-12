@@ -61,10 +61,6 @@ export class TTSService {
 
     // Emotional simulation via pitch and rate
     switch (type) {
-      case SegmentType.MOTIVATION:
-        utterance.pitch = 1.4; // Higher pitch for shouting
-        utterance.rate = 1.2;  // Faster
-        break;
       case SegmentType.ROUND_ACTIVE:
         utterance.pitch = 0.9; // Deeper, more commanding
         utterance.rate = 1.1;  
@@ -73,7 +69,9 @@ export class TTSService {
         utterance.pitch = 1.0;
         utterance.rate = 0.8;  // Slower and calmer
         break;
+      case SegmentType.MOTIVATION:
       default:
+        // Use standard settings for motivation and default
         utterance.pitch = 1.0;
         utterance.rate = 1.0;
     }
