@@ -1,0 +1,5 @@
+{
+  "name": "FightCoach AI",
+  "description": "Gerador de treinos de Boxe e Muay Thai guiados por IA com narração por voz.",
+  "requestFramePermissions": []
+}
